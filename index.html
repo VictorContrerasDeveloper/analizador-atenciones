@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Pulso de Atenciones</title>
+    <link rel="stylesheet" href="public/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="masthead">
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div>
+            <p class="eyebrow">ANÁLISIS LOCAL · OFICINAS COMERCIALES</p>
+            <h1>Pulso de Atenciones</h1>
+            <p class="subtitle">Descubre qué necesitan los clientes y cómo se combinan sus requerimientos.</p>
+          </div>
+        </div>
+        <div class="file-actions">
+          <span class="privacy"><i></i> Datos procesados localmente</span>
+          <input id="fileInput" type="file" accept=".xlsx" hidden />
+          <button id="uploadButton" class="primary-button" type="button">
+            <span aria-hidden="true">↑</span> Cargar Excel
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="control-strip" aria-label="Filtros del análisis">
+          <label class="control office-control">
+            <span>Oficina analizada</span>
+            <select id="officeSelect" aria-label="Seleccionar oficina"></select>
+          </label>
+          <label class="control">
+            <span>Ejecutivo</span>
+            <select id="executiveSelect"><option value="">Todos los ejecutivos</option></select>
+          </label>
+          <label class="control">
+            <span>Motivo</span>
+            <select id="reasonSelect"><option value="">Todos los motivos</option></select>
+          </label>
+          <button id="clearFilters" class="quiet-button" type="button">Limpiar filtros</button>
+          <div class="source-status" id="sourceStatus">Preparando datos…</div>
+        </section>
+
+        <section id="loadingState" class="loading-state">
+          <div class="loader"></div>
+          <strong>Leyendo las atenciones</strong>
+          <span>El archivo permanece en este equipo.</span>
+        </section>
+
+        <section id="errorState" class="error-state" hidden>
+          <strong id="errorTitle">Carga un archivo de atenciones</strong>
+          <p id="errorMessage"></p>
+          <button id="retryButton" class="primary-button" type="button">Seleccionar otro Excel</button>
+        </section>
+
+        <div id="dashboard" hidden>
+          <section class="hero-summary">
+            <div>
+              <p class="section-kicker">VISTA DE DEMANDA</p>
+              <h2 id="officeTitle">Resumen de la oficina</h2>
+              <p id="periodLabel" class="muted"></p>
+            </div>
+            <div class="method-note">
+              <strong>Cómo se cuenta</strong>
+              <span>Una atención = una interacción única con estado Finalizada. El total registrado considera todos los estados.</span>
+            </div>
+          </section>
+
+          <section class="kpi-grid main-kpis" aria-label="Indicadores principales">
+            <article class="kpi accent">
+              <span>Atenciones finalizadas</span>
+              <strong id="kpiInteractions">—</strong>
+              <small id="kpiInteractionNote">Interacciones finalizadas distintas</small>
+            </article>
+            <article class="kpi">
+              <span>Interacciones registradas</span>
+              <strong id="kpiAllInteractions">—</strong>
+              <small id="kpiAllInteractionNote">Todos los estados</small>
+            </article>
+            <article class="kpi">
+              <span>Casos en atenciones finalizadas</span>
+              <strong id="kpiCases">—</strong>
+              <small id="kpiCaseNote">Requerimientos individuales</small>
+            </article>
+            <article class="kpi">
+              <span>Submotivos distintos</span>
+              <strong id="kpiSubreasons">—</strong>
+              <small>Variedad de requerimientos</small>
+            </article>
+            <article class="kpi">
+              <span>Atenciones múltiples</span>
+              <strong id="kpiMultiple">—</strong>
+              <small id="kpiMultipleNote">Con más de un submotivo</small>
+            </article>
+          </section>
+
+          <nav class="view-tabs" aria-label="Vistas del análisis">
+            <button class="tab active" data-view="overview" type="button">Panorama</button>
+            <button class="tab" data-view="requirement" type="button">Explorar requerimiento</button>
+            <button class="tab" data-view="times" type="button">Tiempos de atención</button>
+          </nav>
+
+          <section class="view active" id="view-overview">
+            <div class="analysis-grid">
+              <article class="panel panel-wide">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">RANKING PRINCIPAL</p>
+                    <h3>Requerimientos más frecuentes</h3>
+                    <p>Atenciones únicas que contienen cada submotivo. Las actualizaciones de preferencias de contacto se excluyen cuando son parte del protocolo y acompañan otro requerimiento.</p>
+                  </div>
+                  <label class="compact-select">Mostrar
+                    <select id="topCount"><option>8</option><option selected>12</option><option>20</option></select>
+                  </label>
+                </div>
+                <div id="subreasonBars" class="bar-chart"></div>
+              </article>
+
+              <article class="panel insight-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">LECTURA RÁPIDA</p>
+                    <h3>Qué está marcando la demanda</h3>
+                  </div>
+                </div>
+                <div id="insightList" class="insight-list"></div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">MOTIVOS</p>
+                    <h3>Familias de requerimientos</h3>
+                    <p>Participación sobre el total de casos.</p>
+                  </div>
+                </div>
+                <div id="reasonList" class="reason-list"></div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">COMPLEJIDAD</p>
+                    <h3>Atenciones simples y múltiples</h3>
+                    <p>Según la cantidad de submotivos distintos.</p>
+                  </div>
+                </div>
+                <div class="complexity-layout">
+                  <div id="complexityDonut" class="donut"><div><strong>—</strong><span>múltiples</span></div></div>
+                  <div id="complexityLegend" class="legend"></div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="view" id="view-requirement">
+            <div class="requirement-header">
+              <div>
+                <p class="section-kicker">ANÁLISIS INDEPENDIENTE</p>
+                <h3>Explorador de requerimiento</h3>
+                <p>Selecciona un submotivo para entender cuándo llega solo y con qué otras necesidades se relaciona.</p>
+              </div>
+              <label class="requirement-picker">
+                <span>Requerimiento analizado</span>
+                <select id="requirementSelect" aria-label="Requerimiento analizado"></select>
+              </label>
+            </div>
+
+            <section class="kpi-grid requirement-kpis" aria-label="Indicadores del requerimiento">
+              <article class="kpi accent">
+                <span>Atenciones involucradas</span>
+                <strong id="reqTotal">—</strong>
+                <small id="reqShare">Interacciones que lo contienen</small>
+              </article>
+              <article class="kpi">
+                <span>Atenciones exclusivas</span>
+                <strong id="reqExclusive">—</strong>
+                <small id="reqExclusiveShare">Es el único requerimiento</small>
+              </article>
+              <article class="kpi">
+                <span>Atenciones acompañadas</span>
+                <strong id="reqShared">—</strong>
+                <small id="reqSharedShare">Aparece junto con otros</small>
+              </article>
+              <article class="kpi">
+                <span>Casos del requerimiento</span>
+                <strong id="reqCases">—</strong>
+                <small id="reqCaseRatio">Casos registrados</small>
+              </article>
+            </section>
+
+            <div class="analysis-grid requirement-grid">
+              <article class="panel panel-wide">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">SUBMOTIVOS ASOCIADOS</p>
+                    <h3 id="reqAssociationTitle">Qué otros requerimientos aparecen juntos</h3>
+                    <p>Frecuencia dentro de las atenciones seleccionadas y afinidad frente a la oficina.</p>
+                  </div>
+                </div>
+                <div id="requirementAssociations" class="association-list"></div>
+              </article>
+
+              <article class="panel requirement-summary-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">LECTURA DEL REQUERIMIENTO</p>
+                    <h3>Resumen interpretativo</h3>
+                  </div>
+                </div>
+                <div id="requirementNarrative" class="requirement-narrative"></div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">MOTIVOS RELACIONADOS</p>
+                    <h3>Familias que acompañan</h3>
+                    <p>Motivos de los otros casos presentes en la misma atención.</p>
+                  </div>
+                </div>
+                <div id="relatedReasons" class="reason-list"></div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">EJECUTIVOS</p>
+                    <h3>Ejecutivos en atenciones exclusivas</h3>
+                    <p>Quiénes registraron la atención cuando no existía otro requerimiento real.</p>
+                  </div>
+                </div>
+                <div id="requirementExecutives" class="reason-list"></div>
+              </article>
+
+              <article class="panel combination-executive-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">COMBINACIONES Y RESPONSABLES</p>
+                    <h3>Quién registra cada combinación</h3>
+                    <p>Cada fila representa una composición exacta de requerimientos dentro de la interacción, excluyendo la actualización protocolar.</p>
+                  </div>
+                  <label class="combination-executive-filter">
+                    <span>Ejecutivo para este apartado</span>
+                    <select id="combinationExecutiveSelect" aria-label="Ejecutivo para combinaciones">
+                      <option value="">Todos los ejecutivos</option>
+                    </select>
+                  </label>
+                </div>
+                <p id="combinationExecutiveContext" class="combination-context"></p>
+                <div class="table-wrap combination-table-wrap">
+                  <table>
+                    <thead><tr><th id="combinationExecutiveHeader">Ejecutivo principal</th><th>Requerimientos de la combinación</th><th>Atenciones de esta combinación</th></tr></thead>
+                    <tbody id="combinationExecutiveTable"></tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
+
+            <section class="fast-attention-section">
+              <div class="fast-attention-header">
+                <div>
+                  <p class="section-kicker">MÓDULO ESPECIAL</p>
+                  <h3>Atenciones rápidas</h3>
+                  <p>Interacciones compuestas exclusivamente por Informa saldo cuenta, Solicitud de copia de boleta y/o Solicitud de Comprobante de Pago. La actualización protocolar no altera esta clasificación.</p>
+                </div>
+                <div class="fast-definition"><span>3</span><p>submotivos permitidos<br><strong>ningún otro requerimiento</strong></p></div>
+              </div>
+
+              <section class="kpi-grid fast-kpis" aria-label="Indicadores de atenciones rápidas">
+                <article class="kpi fast-accent">
+                  <span>Atenciones rápidas</span>
+                  <button id="fastTotalButton" class="kpi-number-button" type="button" title="Ver números de interacción asociados">
+                    <strong id="fastTotal">—</strong>
+                  </button>
+                  <small id="fastShare">Interacciones clasificadas</small>
+                </article>
+                <article class="kpi">
+                  <span>Ejecutivo principal</span>
+                  <strong id="fastLeadExecutive" class="name-kpi">—</strong>
+                  <small id="fastLeadShare">Mayor concentración</small>
+                </article>
+                <article class="kpi">
+                  <span>Fuera del ejecutivo principal</span>
+                  <strong id="fastOutside">—</strong>
+                  <small id="fastOutsideShare">Atenciones realizadas por otros</small>
+                </article>
+                <article class="kpi">
+                  <span>Combinaciones rápidas</span>
+                  <strong id="fastCombinationCount">—</strong>
+                  <small>Composiciones distintas observadas</small>
+                </article>
+              </section>
+
+              <div class="analysis-grid fast-grid">
+                <article class="panel panel-wide">
+                  <div class="panel-heading">
+                    <div>
+                      <p class="section-kicker">DISTRIBUCIÓN POR PERSONA</p>
+                      <h3>Quién realiza las atenciones rápidas</h3>
+                      <p>Compara la participación en el total rápido y cuánto representan dentro de la carga de cada ejecutivo.</p>
+                    </div>
+                  </div>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>Ejecutivo</th><th>Atenciones rápidas</th><th>% del total rápido</th><th>Otras atenciones</th><th>% rápido de su carga</th></tr></thead>
+                      <tbody id="fastExecutiveTable"></tbody>
+                    </table>
+                  </div>
+
+                  <div class="time-analysis-block">
+                    <div class="time-analysis-heading">
+                      <div>
+                        <p class="section-kicker">ANÁLISIS HORARIO</p>
+                        <h4>Atenciones rápidas por tramo</h4>
+                        <p>Usa exclusivamente la hora de “Fecha Asignación”. Modifica los cuatro límites para redefinir los tres tramos continuos.</p>
+                      </div>
+                      <div class="time-boundaries" aria-label="Configuración de tramos horarios">
+                        <label><span>Inicio</span><input id="timeStart" type="time" value="08:30" /></label>
+                        <label><span>Corte 1</span><input id="timeCut1" type="time" value="11:30" /></label>
+                        <label><span>Corte 2</span><input id="timeCut2" type="time" value="14:00" /></label>
+                        <label><span>Fin</span><input id="timeEnd" type="time" value="17:00" /></label>
+                      </div>
+                    </div>
+                    <p id="fastTimeStatus" class="time-status"></p>
+                    <div class="table-wrap time-table-wrap">
+                      <table>
+                        <thead><tr><th>Ejecutivo</th><th id="timeSegmentHeader1">08:30–11:30</th><th id="timeSegmentHeader2">11:30–14:00</th><th id="timeSegmentHeader3">14:00–17:00</th><th>Total rápido</th></tr></thead>
+                        <tbody id="fastTimeTable"></tbody>
+                      </table>
+                    </div>
+                    <div id="fastInteractionDetail" class="interaction-detail" hidden>
+                      <div class="interaction-detail-heading">
+                        <div>
+                          <p class="section-kicker">INTERACCIONES ASOCIADAS</p>
+                          <h5 id="fastInteractionDetailTitle">Atenciones rápidas seleccionadas</h5>
+                          <p id="fastInteractionDetailCount"></p>
+                        </div>
+                        <button id="closeFastInteractionDetail" class="interaction-detail-close" type="button" aria-label="Cerrar interacciones asociadas">×</button>
+                      </div>
+                      <div class="table-wrap interaction-detail-table-wrap">
+                        <table>
+                          <thead><tr><th>Número de interacción</th><th>Ejecutivo</th><th>Hora de asignación</th></tr></thead>
+                          <tbody id="fastInteractionDetailTable"></tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="panel fast-combination-panel">
+                  <div class="panel-heading">
+                    <div>
+                      <p class="section-kicker">COMPOSICIÓN</p>
+                      <h3>Combinaciones rápidas</h3>
+                      <p>Interacciones únicas por conjunto exacto de submotivos.</p>
+                    </div>
+                  </div>
+                  <div id="fastCombinationList" class="pattern-list"></div>
+                </article>
+              </div>
+            </section>
+          </section>
+
+          <section class="view" id="view-times">
+            <div class="times-header">
+              <div>
+                <p class="section-kicker">ANÁLISIS OPERATIVO</p>
+                <h3>Tiempos de atención</h3>
+                <p>Analiza la duración de cada interacción y el tiempo transcurrido hasta la siguiente atención del mismo ejecutivo. Nunca se conectan días distintos.</p>
+              </div>
+              <div class="time-source-note">
+                <strong>Columnas utilizadas</strong>
+                <span>Fecha/Hora Inicio</span>
+                <span>Fecha/Hora Fin</span>
+              </div>
+            </div>
+
+            <section class="service-type-strip" aria-label="Clasificación por tipo de ticket">
+              <article class="host-ticket-total-card">
+                <span>Tickets entregados por el anfitrión</span>
+                <strong id="serviceHostTicketTotal">—</strong>
+                <small id="serviceHostTicketStatus">Interacciones con ticket no-ST · todos los estados</small>
+              </article>
+              <article class="final-ticket-card">
+                <span>Atenciones finalizadas con ticket</span>
+                <strong id="serviceTicketCount">—</strong>
+                <small id="serviceTicketShare">Tickets entregados al cliente</small>
+              </article>
+              <article class="manual-service-card">
+                <span>Interacciones finalizadas manuales ST</span>
+                <strong id="serviceManualCount">—</strong>
+                <small id="serviceManualShare">Registradas directamente por el ejecutivo</small>
+              </article>
+              <label class="service-type-filter">
+                <span>Tipo analizado en esta sección</span>
+                <select id="serviceTypeSelect" aria-label="Tipo de atención para tiempos">
+                  <option value="all">Todas las atenciones</option>
+                  <option value="ticket">Solo atenciones con ticket</option>
+                  <option value="manual">Solo interacciones manuales ST</option>
+                </select>
+                <small id="serviceUnclassifiedNote"></small>
+              </label>
+            </section>
+
+            <p id="serviceTimeStatus" class="time-status"></p>
+
+            <section class="kpi-grid service-time-kpis" aria-label="Indicadores de tiempos de atención">
+              <article class="kpi accent">
+                <span>Atenciones con horario válido</span>
+                <strong id="serviceValidCount">—</strong>
+                <small id="serviceValidShare">Interacciones calculables</small>
+              </article>
+              <article class="kpi">
+                <span>Duración promedio</span>
+                <strong id="serviceDurationAverage">—</strong>
+                <small id="serviceDurationMedian">Mediana: —</small>
+              </article>
+              <article class="kpi">
+                <span>Tiempo entre atenciones</span>
+                <strong id="serviceGapAverage">—</strong>
+                <small id="serviceGapMedian">Mediana: —</small>
+              </article>
+              <article class="kpi">
+                <span>Anomalías detectadas</span>
+                <strong id="serviceAnomalyCount">—</strong>
+                <small id="serviceAnomalyNote">Duraciones o superposiciones</small>
+              </article>
+            </section>
+
+            <div class="analysis-grid service-time-grid">
+              <article class="panel panel-wide service-quality-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">CALIDAD DE DATOS</p>
+                    <h3>Registros excluidos y anomalías</h3>
+                    <p>Las anomalías se informan, pero no se incorporan en promedios, medianas ni distribuciones.</p>
+                  </div>
+                </div>
+                <div id="serviceQualityCards" class="quality-cards"></div>
+              </article>
+
+              <article class="panel panel-wide executive-time-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">MATRIZ POR EJECUTIVO</p>
+                    <h3>Tiempos de atención por persona</h3>
+                    <p>Compara los indicadores de cada ejecutivo. Los tiempos entre atenciones siempre se calculan dentro de la misma jornada.</p>
+                  </div>
+                </div>
+                <div class="table-wrap executive-time-table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Ejecutivo</th>
+                        <th>Atenciones válidas</th>
+                        <th>Duración promedio</th>
+                        <th>Con ticket</th>
+                        <th>Manuales ST</th>
+                        <th>Interacciones sin casos</th>
+                        <th>Ausentes</th>
+                        <th>Ausentes con casos</th>
+                        <th>% manual</th>
+                        <th>Duración promedio con ticket</th>
+                        <th>Duración promedio manual</th>
+                        <th>Anomalías</th>
+                        <th>Horario incompleto</th>
+                      </tr>
+                    </thead>
+                    <tbody id="executiveTimeTable"></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="panel panel-wide executive-timeline-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="section-kicker">SECUENCIA VISUAL</p>
+                    <h3>Atenciones e intervalos por ejecutivo</h3>
+                    <p>Abre un ejecutivo para revisar sus interacciones en orden cronológico. Cada jornada parte desde una apertura teórica a las 08:30. Los intervalos de 2 minutos se marcan en amarillo y desde 3 minutos en rojo.</p>
+                  </div>
+                </div>
+                <div id="executiveTimelineList" class="executive-timeline-list"></div>
+              </article>
+            </div>
+          </section>
+
+        </div>
+      </main>
+      <footer>Analizador local de atenciones · Los datos no salen de este equipo</footer>
+    </div>
+    <script src="public/vendor/jszip.min.js"></script>
+    <script src="public/app.js"></script>
+  </body>
+</html>
